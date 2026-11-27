@@ -1,0 +1,13 @@
+{
+  "build": {
+    "iphone": {
+      "distribution": "internal"
+    },
+    "apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}

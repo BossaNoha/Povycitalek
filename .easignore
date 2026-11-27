@@ -1,0 +1,11 @@
+/*
+!/.easignore
+!/app.json
+!/App.tsx
+!/eas.json
+!/index.ts
+!/package.json
+!/pnpm-lock.yaml
+!/tsconfig.json
+!/assets
+!/assets/icon.png

@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Povyčítálek",
+    "slug": "dnd-success-counter",
+    "version": "1.0.0",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.dndsuccesscounter.app"
+    },
+    "android": {
+      "package": "com.dndsuccesscounter.app",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6b89d5eb-f99e-494c-acfc-3ffb8a61976b"
+      }
+    }
+  }
+}
