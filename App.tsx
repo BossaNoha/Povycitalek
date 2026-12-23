@@ -3,7 +3,7 @@ import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { InventoryScreen } from './InventoryScreen';
 import {
-  addCharacter, loadSession, OPTIONAL, saveCharacter, selectCharacter,
+  addCharacter, adjustValues, loadSession, OPTIONAL, saveCharacter, selectCharacter,
   type Attribute, type Session, type Values,
 } from './characters';
 
@@ -13,7 +13,7 @@ const ROWS: Attribute[][] = [
   ['charisma', 'zručnost'],
   ['vůle', 'postřeh'],
 ];
-const RESOURCES: Attribute[] = ['mana', 'peníze', 'cestovní jídlo'];
+const RESOURCES: Attribute[] = ['mana', 'zlaté', 'stříbrné', 'měděné', 'cestovní jídlo'];
 
 function Counter() {
   const [session, setSession] = useState<Session | null>(null);
@@ -58,18 +58,13 @@ function Counter() {
 
   function adjust(key: Attribute, delta: -1 | 1) {
     const current = saved.current?.character.values;
-    if (current && Number.isSafeInteger(current[key] + delta)) {
-      saveValues({ ...current, [key]: current[key] + delta });
-    }
+    if (!current) return;
+    const next = adjustValues(current, key, delta);
+    if (next !== current) saveValues(next);
   }
 
   function adjustDraft(key: Attribute, delta: -1 | 1) {
-    setDraft((current) => {
-      if (!current || !Number.isSafeInteger(current[key] + delta)) {
-        return current;
-      }
-      return { ...current, [key]: current[key] + delta };
-    });
+    setDraft(current => current && adjustValues(current, key, delta));
   }
 
   function validName(names: string[], except?: number) {
@@ -82,11 +77,14 @@ function Counter() {
 
   function adjustmentRow(key: Attribute, value: number) {
     const change = draft ? adjustDraft : adjust;
+    const current = draft ?? values;
     return (
       <View key={key} style={styles.row}>
         <Text style={styles.label}>{key} · {value}</Text>
-        <Button title="−1" accessibilityLabel={`${key}: odečíst jedna`} onPress={() => change(key, -1)} />
-        <Button title="+1" accessibilityLabel={`${key}: přičíst jedna`} onPress={() => change(key, 1)} />
+        <Button title="−1" disabled={!current || adjustValues(current, key, -1) === current}
+          accessibilityLabel={`${key}: odečíst jedna`} onPress={() => change(key, -1)} />
+        <Button title="+1" disabled={!current || adjustValues(current, key, 1) === current}
+          accessibilityLabel={`${key}: přičíst jedna`} onPress={() => change(key, 1)} />
       </View>
     );
   }
