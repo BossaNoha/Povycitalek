@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { validInventory, type Category } from './inventory';
 
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const ROSTER_KEY = 'dnd-roster';
@@ -14,6 +15,7 @@ const INITIAL = {
 export type Values = typeof INITIAL;
 export type Attribute = keyof Values;
 type Character = {
+  inventory: Category[];
   values: Values;
   enabled: Record<typeof OPTIONAL[number], boolean>;
 };
@@ -21,7 +23,7 @@ type Roster = { names: string[]; active: number };
 export type Session = Roster & { character: Character };
 
 function freshCharacter(): Character {
-  return { values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
+  return { inventory: [], values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
 }
 
 function readCharacter(index: number): Character {
@@ -34,9 +36,10 @@ function readCharacter(index: number): Character {
     if (legacy !== null) character.values = { ...DEFAULTS, ...JSON.parse(legacy) };
   } else {
     if (stored === null) throw new Error('Chybí postava.');
-    character = JSON.parse(stored);
+    character = { inventory: [], ...JSON.parse(stored) };
   }
-  if (!(Object.keys(INITIAL) as Attribute[]).every(key => Number.isSafeInteger(character.values[key]))
+  if (!validInventory(character.inventory)
+      || !(Object.keys(INITIAL) as Attribute[]).every(key => Number.isSafeInteger(character.values[key]))
       || !OPTIONAL.every(key => typeof character.enabled[key] === 'boolean')) {
     throw new Error('Neplatná data postavy.');
   }

@@ -18,3 +18,9 @@ Stáhni si [Povyčítálek.apk](https://github.com/BossaNoha/Povycitalek/release
 V **Nastavení** vyber postavu klepnutím na její jméno. Aplikace si poslední výběr pamatuje. Původní hodnoty najdeš u **Postavy 1**. Zadej jméno a zvol **Přejmenovat aktivní postavu** nebo **Přidat a přepnout**. Nová postava začíná s nulovými hodnotami.
 
 Každé postavě můžeš samostatně zapnout **ingredience** a **součástky**. Ve výchozím stavu jsou obě počítadla vypnutá. Vypnutím se počítadlo skryje i v ruční úpravě a jeho hodnota zůstane uložená.
+
+## Inventář
+
+Každá postava má vlastní **Inventář**. Na hlavní obrazovce ho otevři, zadej název kategorie a klepni na **Vytvořit kategorii**. V otevřené kategorii můžeš přidávat předměty nebo kategorii přejmenovat. Číslo v závorce u kategorie udává počet různých položek.
+
+Nový předmět začíná na jednom kusu. Počet upravíš tlačítky **−1** a **+1**. Při nule předmět zůstane v seznamu. Odstranění předmětu i celé kategorie vyžaduje potvrzení. S kategorií se smažou všechny předměty uvnitř.

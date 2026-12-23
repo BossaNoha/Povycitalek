@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { InventoryScreen } from './InventoryScreen';
 import {
   addCharacter, loadSession, OPTIONAL, saveCharacter, selectCharacter,
   type Attribute, type Session, type Values,
@@ -18,6 +19,7 @@ function Counter() {
   const [session, setSession] = useState<Session | null>(null);
   const [draft, setDraft] = useState<Values | null>(null);
   const [settings, setSettings] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [name, setName] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
   const saved = useRef<Session | null>(null);
@@ -89,6 +91,22 @@ function Counter() {
     );
   }
 
+  if (inventoryOpen && session) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <InventoryScreen name={session.names[session.active]} categories={session.character.inventory}
+          close={() => setInventoryOpen(false)}
+          change={transform => {
+            const current = saved.current;
+            if (!current) return false;
+            return update(() => saveCharacter(current, {
+              ...current.character, inventory: transform(current.character.inventory),
+            }));
+          }} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView key={settings ? "settings" : draft ? "edit" : "home"} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -150,6 +168,7 @@ function Counter() {
               <Text style={styles.label}>{session.names[session.active]}</Text>
               <Button title="Nastavení" onPress={() => setSettings(true)} />
             </View>
+            <Button title="Inventář" onPress={() => setInventoryOpen(true)} />
             {ROWS.map((row) => (
               <View key={row[0]} style={styles.row}>
                 {row.map((key) => (
