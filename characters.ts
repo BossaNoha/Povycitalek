@@ -47,7 +47,7 @@ type Character = {
   values: Values;
   enabled: Record<typeof OPTIONAL[number], boolean>;
 };
-type Roster = { names: string[]; active: number };
+type Roster = { names: string[]; active: number; ids: number[]; nextId: number };
 export type Session = Roster & { character: Character };
 
 function freshCharacter(): Character {
@@ -95,25 +95,55 @@ export function loadSession(): Session {
       || !Number.isInteger(roster.active) || !roster.names[roster.active]) {
     throw new Error('Neplatný seznam postav.');
   }
-  return { ...roster, character: readCharacter(roster.active) };
+  // Legacy rosters used the list position as the storage key.
+  const ids = roster.ids === undefined ? roster.names.map((_, i) => i) : roster.ids;
+  const nextId = roster.nextId ?? ids.length;
+  if (!Array.isArray(ids) || ids.length !== roster.names.length || new Set(ids).size !== ids.length
+      || !Number.isSafeInteger(nextId) || !ids.every(id => Number.isSafeInteger(id) && id >= 0 && id < nextId)) {
+    throw new Error('Neplatné identifikátory postav.');
+  }
+  return { ...roster, ids, nextId, character: readCharacter(ids[roster.active]) };
 }
 
 export function saveCharacter(session: Session, character: Character): Session {
-  SecureStore.setItem(`dnd-character-${session.active}`, JSON.stringify(character), OPTIONS);
+  const id = session.ids[session.active];
+  SecureStore.setItem(`dnd-character-${id}`, JSON.stringify(character), OPTIONS);
   return { ...session, character };
 }
 
-export function selectCharacter(names: string[], active: number): Session {
-  const character = readCharacter(active);
-  SecureStore.setItem(ROSTER_KEY, JSON.stringify({ names, active }), OPTIONS);
-  return { names, active, character };
+function publish(session: Session): Session {
+  const { names, active, ids, nextId } = session;
+  SecureStore.setItem(ROSTER_KEY, JSON.stringify({ names, active, ids, nextId }), OPTIONS);
+  return session;
 }
 
-export function addCharacter(names: string[], name: string): Session {
-  const active = names.length;
+export function selectCharacter(session: Session, active: number): Session {
+  return publish({ ...session, active, character: readCharacter(session.ids[active]) });
+}
+
+export function addCharacter(session: Session, name: string): Session {
   const character = freshCharacter();
-  // Write the character before publishing its index in the roster.
-  const next = saveCharacter({ names: [...names, name], active, character }, character);
-  SecureStore.setItem(ROSTER_KEY, JSON.stringify({ names: next.names, active }), OPTIONS);
+  return publish(saveCharacter({
+    names: [...session.names, name], active: session.names.length, character,
+    ids: [...session.ids, session.nextId], nextId: session.nextId + 1,
+  }, character));
+}
+
+export function removeCharacter(session: Session): Session {
+  const { active, ids, names } = session;
+  const removed = ids[active];
+  // Commit the replacement before deleting anything. Never reuse a retired key.
+  const next = names.length === 1
+    ? addCharacter({ ...session, names: [], ids: [] }, 'Postava 1')
+    : selectCharacter({
+        ...session,
+        names: names.filter((_, i) => i !== active),
+        ids: ids.filter((_, i) => i !== active),
+      }, Math.min(active, names.length - 2));
+  const keys = [`dnd-character-${removed}`];
+  if (removed === 0) keys.push('dnd-attributes');
+  for (const key of keys) {
+    SecureStore.deleteItemAsync(key, OPTIONS).catch(() => console.warn('Nepodařilo se vyčistit úložiště postavy.'));
+  }
   return next;
 }

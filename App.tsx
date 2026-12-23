@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Button, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { InventoryScreen } from './InventoryScreen';
 import {
-  addCharacter, adjustValues, loadSession, OPTIONAL, saveCharacter, selectCharacter,
+  addCharacter, adjustValues, loadSession, OPTIONAL, removeCharacter, saveCharacter, selectCharacter,
   type Attribute, type Session, type Values,
 } from './characters';
 
@@ -67,6 +67,20 @@ function Counter() {
     setDraft(current => current && adjustValues(current, key, delta));
   }
 
+  function confirmRemoval(target: Session) {
+    const title = target.names[target.active];
+    const cancel = { text: 'Zrušit', style: 'cancel' as const };
+    Alert.alert('Odstranit postavu „' + title + '“?',
+      'Smažou se všechna její počítadla, nastavení i inventář.' +
+        (target.names.length === 1 ? ' Vznikne nová prázdná postava.' : ''),
+      [cancel, { text: 'Pokračovat', onPress: () => {
+        Alert.alert('Opravdu odstranit postavu „' + title + '“?', 'Tuto akci nelze vrátit.',
+          [cancel, { text: 'Trvale odstranit', style: 'destructive', onPress: () => {
+            if (saved.current === target && update(() => removeCharacter(target))) setName('');
+          } }]);
+      } }]);
+  }
+
   function validName(names: string[], except?: number) {
     if (names.some((item, index) => index !== except && item.toLowerCase() === name.trim().toLowerCase())) {
       Alert.alert('Postava s tímto jménem už existuje.');
@@ -123,21 +137,27 @@ function Counter() {
             <Button title="Zpět k počítadlům" onPress={() => { setSettings(false); setName(''); }} />
             <Text style={styles.heading}>Postavy</Text>
             {session.names.map((item, index) => (
-              <Button key={index} disabled={index === session.active}
-                title={index === session.active ? item + ' (aktivní)' : item}
-                onPress={() => update(() => selectCharacter(session.names, index))} />
+              <Pressable key={session.ids[index]} accessibilityRole="button"
+                accessibilityState={{ selected: index === session.active }}
+                style={[styles.character, index === session.active && styles.selected]}
+                onPress={() => {
+                  if (index !== session.active) update(() => selectCharacter(session, index));
+                }}>
+                <Text style={[styles.characterName, index === session.active && styles.selectedName]}>{item}</Text>
+              </Pressable>
             ))}
             <TextInput style={styles.input} placeholder="Jméno postavy"
               accessibilityLabel="Jméno postavy" value={name} onChangeText={setName} maxLength={40} />
             <Button title="Přidat a přepnout" disabled={!name.trim()} onPress={() => {
-              if (validName(session.names) && update(() => addCharacter(session.names, name.trim()))) setName('');
+              if (validName(session.names) && update(() => addCharacter(session, name.trim()))) setName('');
             }} />
             <Button title="Přejmenovat aktivní postavu" disabled={!name.trim()} onPress={() => {
               if (!validName(session.names, session.active)) return;
               const names = [...session.names];
               names[session.active] = name.trim();
-              if (update(() => selectCharacter(names, session.active))) setName('');
+              if (update(() => selectCharacter({ ...session, names }, session.active))) setName('');
             }} />
+            <Button title="Odstranit vybranou postavu" color="#ad2828" onPress={() => confirmRemoval(session)} />
             <Text style={styles.heading}>Počítadla · {session.names[session.active]}</Text>
             {OPTIONAL.map(key => (
               <View key={key} style={styles.row}>
@@ -199,6 +219,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
+  character: { backgroundColor: '#dfdfdf', borderRadius: 2, padding: 12 },
+  selected: { backgroundColor: '#2196F3' },
+  characterName: { color: '#505050', fontWeight: '500', textAlign: 'center', textTransform: 'uppercase' },
+  selectedName: { color: '#ffffff' },
   content: { padding: 20, gap: 12 },
   heading: { fontSize: 19, fontWeight: '600', marginTop: 8 },
   input: { borderWidth: 1, borderColor: '#777', borderRadius: 6, padding: 12, fontSize: 17 },

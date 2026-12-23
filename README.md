@@ -19,6 +19,8 @@ Stáhni si [Povyčítálek.apk](https://github.com/BossaNoha/Povycitalek/release
 
 V **Nastavení** vyber postavu klepnutím na její jméno. Aplikace si poslední výběr pamatuje. Původní hodnoty najdeš u **Postavy 1**. Zadej jméno a zvol **Přejmenovat aktivní postavu** nebo **Přidat a přepnout**. Nová postava začíná s nulovými hodnotami.
 
+Vybraná postava je modrá. Na jinou přepneš klepnutím na její šedé tlačítko. Volba **Odstranit vybranou postavu** vyžaduje dvě potvrzení. S postavou se smažou i její počítadla, nastavení a inventář. Po odstranění poslední postavy vznikne nová prázdná postava.
+
 Každé postavě můžeš samostatně zapnout **ingredience** a **součástky**. Ve výchozím stavu jsou obě počítadla vypnutá. Vypnutím se počítadlo skryje i v ruční úpravě a jeho hodnota zůstane uložená.
 
 ## Inventář
