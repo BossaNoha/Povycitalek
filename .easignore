@@ -2,6 +2,9 @@
 !/.easignore
 !/app.json
 !/App.tsx
+!/characters.ts
+!/InventoryScreen.tsx
+!/inventory.ts
 !/eas.json
 !/index.ts
 !/package.json
