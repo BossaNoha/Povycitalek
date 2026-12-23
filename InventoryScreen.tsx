@@ -19,6 +19,8 @@ function confirmRemoval(title: string, message: string, remove: () => void) {
 export function InventoryScreen({ name, categories, close, change }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [input, setInput] = useState('');
+  const [description, setDescription] = useState('');
+  const [editing, setEditing] = useState<{ name: string; text: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const category = categories.find(entry => entry.name === selected);
   const label = input.trim();
@@ -26,12 +28,15 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
 
   function open(next: string | null) {
     setSelected(next);
+    setDescription('');
+    setEditing(null);
     setInput('');
     setRenaming(false);
   }
 
   function back() {
-    if (renaming) open(selected);
+    if (editing) setEditing(null);
+    else if (renaming) open(selected);
     else if (category) open(null);
     else close();
   }
@@ -61,9 +66,26 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
     } else if (renaming) {
       if (change(current => current.map(entry => entry.name === selected
         ? { ...entry, name: label } : entry))) open(label);
-    } else if (editItems(items => [...items, { name: label, count: 1 }])) {
+    } else if (editItems(items => [...items, { name: label, count: 1, description: description.trim() }])) {
       setInput('');
+      setDescription('');
     }
+  }
+
+  if (editing) {
+    return (
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={styles.title}>{editing.name}</Text>
+        <TextInput style={[styles.input, styles.description]} multiline autoFocus
+          placeholder="Popis předmětu" accessibilityLabel="Popis předmětu"
+          value={editing.text} onChangeText={text => setEditing({ ...editing, text })} />
+        <Button title="Uložit popis" onPress={() => {
+          if (editItems(items => items.map(item => item.name === editing.name
+            ? { ...item, description: editing.text.trim() } : item))) setEditing(null);
+        }} />
+        <Button title="Zrušit" onPress={back} />
+      </ScrollView>
+    );
   }
 
   return (
@@ -72,6 +94,11 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
       <Button title={renaming ? 'Zrušit' : category ? 'Zpět na kategorie' : 'Zpět k počítadlům'} onPress={back} />
       <TextInput style={styles.input} placeholder={placeholder} accessibilityLabel={placeholder}
         value={input} onChangeText={setInput} maxLength={60} onSubmitEditing={submit} />
+      {category && !renaming && (
+        <TextInput style={[styles.input, styles.description]} multiline
+          placeholder="Popis předmětu (volitelný)" accessibilityLabel="Popis předmětu"
+          value={description} onChangeText={setDescription} />
+      )}
       <Button title={renaming ? 'Uložit název' : category ? 'Přidat předmět' : 'Vytvořit kategorii'}
         disabled={!label} onPress={submit} />
       {!category ? (
@@ -89,12 +116,15 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
           {category.items.map(item => (
             <View key={item.name} style={styles.item}>
               <Text style={styles.heading}>{item.name} · {item.count}</Text>
+              {!!item.description && <Text selectable style={styles.note}>{item.description}</Text>}
               <View style={styles.row}>
                 <Button title="−1" disabled={item.count === 0} accessibilityLabel={item.name + ' odečíst jedna'}
                   onPress={() => editItems(items => adjustCount(items, item.name, -1))} />
                 <Button title="+1" disabled={item.count === Number.MAX_SAFE_INTEGER}
                   accessibilityLabel={item.name + ' přičíst jedna'}
                   onPress={() => editItems(items => adjustCount(items, item.name, 1))} />
+                <Button title={item.description ? 'Upravit popis' : 'Přidat popis'}
+                  onPress={() => setEditing({ name: item.name, text: item.description ?? '' })} />
                 <Button title="Odstranit" color="#ad2828" accessibilityLabel={'Odstranit ' + item.name}
                   onPress={() => confirmRemoval('Odstranit předmět?', item.name + ' · ' + item.count,
                     () => editItems(items => items.filter(other => other.name !== item.name)))} />
@@ -122,6 +152,8 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 12 },
   title: { fontSize: 24, fontWeight: '700' },
   heading: { fontSize: 18, fontWeight: '600' },
+  description: { minHeight: 88, textAlignVertical: 'top' },
+  note: { fontSize: 16, lineHeight: 22, color: '#444' },
   input: { borderWidth: 1, borderColor: '#777', borderRadius: 6, padding: 12, fontSize: 17 },
   item: { gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderColor: '#ddd' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

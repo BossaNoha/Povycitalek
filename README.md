@@ -28,3 +28,5 @@ Každé postavě můžeš samostatně zapnout **ingredience** a **součástky**.
 Každá postava má vlastní **Inventář**. Na hlavní obrazovce ho otevři, zadej název kategorie a klepni na **Vytvořit kategorii**. V otevřené kategorii můžeš přidávat předměty nebo kategorii přejmenovat. Číslo v závorce u kategorie udává počet různých položek.
 
 Nový předmět začíná na jednom kusu. Počet upravíš tlačítky **−1** a **+1**. Při nule předmět zůstane v seznamu. Odstranění předmětu i celé kategorie vyžaduje potvrzení. S kategorií se smažou všechny předměty uvnitř.
+
+K předmětu můžeš připsat víceřádkový popis při vytvoření nebo později tlačítkem **Přidat popis**. Pro změnu zvol **Upravit popis**. Popis odstraníš vymazáním textu a klepnutím na **Uložit popis**.
