@@ -11,7 +11,8 @@ Stáhni si [Povyčítálek.apk](https://github.com/BossaNoha/Povycitalek/release
 - Každé počítadlo začíná na nule. Klepnutím na vlastnost přičteš jeden bod.
 - Manu, mince a cestovní jídlo upravíš přímo na hlavní obrazovce tlačítky **−1** a **+1**. Změny se hned ukládají.
 - Každá postava má vlastní mince. Původní zůstatek peněz se převede na stejný počet zlatých. Stříbrné a měděné začínají na nule.
-- Na hlavní obrazovce i v ruční úpravě se mince směňují automaticky. **1 zlatý = 10 stříbrných = 100 měděných**. Deset menších mincí se spojí do jedné větší. Když máš jen jeden zlatý a odečteš jeden měděný, zbude ti 9 stříbrných a 9 měděných. Pokud peníze nestačí, tlačítko **−1** je neaktivní.
+- Mince a cestovní jídlo upravíš jen na hlavní obrazovce. Mince se směňují automaticky. **1 zlatý = 10 stříbrných = 100 měděných**. Když máš jen jeden zlatý a odečteš jeden měděný, zbude ti 9 stříbrných a 9 měděných.
+- V **Ruční úpravě** nastavíš maximum many. Na hlavní obrazovce vidíš aktuální stav a maximum (např. **mana · 3 / 8**). Zvýšení maxima manu nedoplní. Pokud uložíš nižší maximum, než kolik many máš, aktuální stav se sníží na nové maximum. U starších postav se původní mana použije i jako maximum, nejméně však nula.
 - V nabídce **Ruční úprava** můžeš body přičítat i odečítat. Tlačítkem **Uložit** změny potvrdíš, tlačítkem **Zrušit** je zahodíš.
 - Hodnoty se ukládají přímo v telefonu a zůstanou uložené po zavření aplikace. Aplikace funguje offline.
 

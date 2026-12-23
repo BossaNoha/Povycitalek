@@ -24,7 +24,8 @@ function Counter() {
   const [loadFailed, setLoadFailed] = useState(false);
   const saved = useRef<Session | null>(null);
   const values = session?.character.values;
-  const resources = [...RESOURCES, ...OPTIONAL.filter(key => session?.character.enabled[key])];
+  const optional = OPTIONAL.filter(key => session?.character.enabled[key]);
+  const editable: Attribute[] = [...ROWS.flat(), 'maximum many', ...optional];
 
   function apply(operation: () => Session) {
     try {
@@ -94,7 +95,9 @@ function Counter() {
     const current = draft ?? values;
     return (
       <View key={key} style={styles.row}>
-        <Text style={styles.label}>{key} · {value}</Text>
+        <Text style={styles.label}>
+          {key} · {value}{key === 'mana' && current ? ' / ' + current['maximum many'] : ''}
+        </Text>
         <Button title="−1" disabled={!current || adjustValues(current, key, -1) === current}
           accessibilityLabel={`${key}: odečíst jedna`} onPress={() => change(key, -1)} />
         <Button title="+1" disabled={!current || adjustValues(current, key, 1) === current}
@@ -183,7 +186,7 @@ function Counter() {
           </>
         ) : draft ? (
           <>
-            {[...ROWS.flat(), ...resources].map((key) => adjustmentRow(key, draft[key]))}
+            {editable.map((key) => adjustmentRow(key, draft[key]))}
             <Button title="Uložit" onPress={() => {
               if (saveValues(draft)) setDraft(null);
             }} />
@@ -209,7 +212,8 @@ function Counter() {
                 ))}
               </View>
             ))}
-            {resources.map((key) => adjustmentRow(key, values[key]))}
+            {[...RESOURCES, ...optional].map((key) => adjustmentRow(key, values[key]))}
+            {values['maximum many'] === 0 && <Text>Maximum many nastavíš v ruční úpravě.</Text>}
             <Button title="Ruční úprava" onPress={() => setDraft(values)} />
           </>
         )}

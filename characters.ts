@@ -7,6 +7,7 @@ export const OPTIONAL = ['ingredience', 'součástky'] as const;
 const DEFAULTS = { mana: 0, 'cestovní jídlo': 0, ingredience: 0, součástky: 0 };
 const INITIAL = {
   ...DEFAULTS,
+  'maximum many': 0,
   zlaté: 0, stříbrné: 0, měděné: 0,
   síla: 0, obratnost: 0, odolnost: 0, inteligence: 0,
   charisma: 0, zručnost: 0, vůle: 0, postřeh: 0,
@@ -20,6 +21,8 @@ export function adjustValues(values: Values, key: Attribute, delta: -1 | 1): Val
   const index = COINS.findIndex(coin => coin === key);
   if (index < 0) {
     const value = values[key] + delta;
+    if (key === 'mana' && (value < 0 || value > values['maximum many'])) return values;
+    if (key === 'maximum many' && value < 0) return values;
     return Number.isSafeInteger(value) ? { ...values, [key]: value } : values;
   }
 
@@ -73,7 +76,13 @@ function readCharacter(index: number): Character {
     if (typeof peníze !== 'number') throw new Error('Neplatný zůstatek.');
     character.values = { ...values, zlaté: peníze, stříbrné: 0, měděné: 0 };
   }
+  const values = character.values;
+  if (values['maximum many'] === undefined && Number.isSafeInteger(values.mana)) {
+    values.mana = Math.max(0, values.mana);
+    values['maximum many'] = values.mana;
+  }
   if (typeof character.categorized !== 'boolean' || !validInventory(character.inventory)
+      || values.mana < 0 || values.mana > values['maximum many']
       || !(Object.keys(INITIAL) as Attribute[]).every(key => Number.isSafeInteger(character.values[key]))
       || !OPTIONAL.every(key => typeof character.enabled[key] === 'boolean')) {
     throw new Error('Neplatná data postavy.');
@@ -107,6 +116,11 @@ export function loadSession(): Session {
 }
 
 export function saveCharacter(session: Session, character: Character): Session {
+  // Clamp only on save so temporarily lowering the draft limit doesn't spend mana.
+  const { values } = character;
+  if (values.mana > values['maximum many']) {
+    character = { ...character, values: { ...values, mana: values['maximum many'] } };
+  }
   const id = session.ids[session.active];
   SecureStore.setItem(`dnd-character-${id}`, JSON.stringify(character), OPTIONS);
   return { ...session, character };
