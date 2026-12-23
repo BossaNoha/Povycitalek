@@ -1,5 +1,7 @@
 export type Item = { name: string; count: number; description?: string };
 export type Category = { name: string; items: Item[] };
+// User-created category names are nonempty. The empty key holds loose items.
+export const UNCATEGORIZED = '';
 
 function named(value: unknown): value is { name: string } {
   return typeof value === 'object' && value !== null && 'name' in value
@@ -8,8 +10,8 @@ function named(value: unknown): value is { name: string } {
 
 export function validInventory(data: unknown): data is Category[] {
   return Array.isArray(data) && data.every(category =>
-    named(category) && 'items' in category && Array.isArray(category.items)
-    && category.items.every(item => named(item) && 'count' in item
+    (category?.name === UNCATEGORIZED || named(category)) && Array.isArray(category.items)
+    && category.items.every((item: unknown) => named(item) && 'count' in item
       && (!('description' in item) || typeof item.description === 'string')
       && typeof item.count === 'number' && Number.isSafeInteger(item.count) && item.count >= 0));
 }

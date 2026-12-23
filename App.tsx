@@ -107,6 +107,7 @@ function Counter() {
     return (
       <SafeAreaView style={styles.screen}>
         <InventoryScreen name={session.names[session.active]} categories={session.character.inventory}
+          categorized={session.character.categorized}
           close={() => setInventoryOpen(false)}
           change={transform => {
             const current = saved.current;
@@ -158,6 +159,14 @@ function Counter() {
               if (update(() => selectCharacter({ ...session, names }, session.active))) setName('');
             }} />
             <Button title="Odstranit vybranou postavu" color="#ad2828" onPress={() => confirmRemoval(session)} />
+            <View style={styles.row}>
+              <Text style={styles.label}>Kategorizovat inventář</Text>
+              <Switch accessibilityLabel="Kategorizovat inventář" value={session.character.categorized}
+                onValueChange={categorized => {
+                  const current = saved.current;
+                  if (current) update(() => saveCharacter(current, { ...current.character, categorized }));
+                }} />
+            </View>
             <Text style={styles.heading}>Počítadla · {session.names[session.active]}</Text>
             {OPTIONAL.map(key => (
               <View key={key} style={styles.row}>

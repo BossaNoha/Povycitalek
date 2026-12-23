@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Alert, BackHandler, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { adjustCount, type Category, type Item } from './inventory';
+import { adjustCount, UNCATEGORIZED, type Category, type Item } from './inventory';
 
 type Props = {
   name: string;
   categories: Category[];
+  categorized: boolean;
   close: () => void;
   change: (transform: (current: Category[]) => Category[]) => boolean;
 };
@@ -16,18 +17,23 @@ function confirmRemoval(title: string, message: string, remove: () => void) {
   ]);
 }
 
-export function InventoryScreen({ name, categories, close, change }: Props) {
+export function InventoryScreen({ name, categories, categorized, close, change }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState('');
   const [input, setInput] = useState('');
   const [description, setDescription] = useState('');
-  const [editing, setEditing] = useState<{ name: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ group: string; name: string; text: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const category = categories.find(entry => entry.name === selected);
   const label = input.trim();
-  const placeholder = category && !renaming ? 'Název předmětu' : 'Název kategorie';
+  const placeholder = renaming ? 'Název kategorie' : 'Název předmětu';
+  const groups = categories.filter(entry => entry.name !== UNCATEGORIZED);
+  const target = selected ?? UNCATEGORIZED;
+  const visible = categories.filter(entry => !categorized || entry.name === target);
 
   function open(next: string | null) {
     setSelected(next);
+    setNewCategory('');
     setDescription('');
     setEditing(null);
     setInput('');
@@ -49,24 +55,36 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
     return () => subscription.remove();
   });
 
-  function editItems(transform: (items: Item[]) => Item[]) {
-    return change(current => current.map(entry => entry.name === selected
-      ? { ...entry, items: transform(entry.items) } : entry));
+  function editItems(group: string, transform: (items: Item[]) => Item[]) {
+    return change(current => {
+      if (group === UNCATEGORIZED && !current.some(entry => entry.name === group)) {
+        return [...current, { name: group, items: transform([]) }];
+      }
+      return current.map(entry => entry.name === group
+        ? { ...entry, items: transform(entry.items) } : entry);
+    });
   }
 
-  function submit() {
-    if (!label) return;
-    const entries = category && !renaming ? category.items : categories.filter(entry => entry !== category);
-    if (entries.some(entry => entry.name.toLowerCase() === label.toLowerCase())) {
+  function saveCategory() {
+    const title = renaming ? label : newCategory.trim();
+    if (!title) return;
+    if (groups.some(entry => entry !== category && entry.name.toLowerCase() === title.toLowerCase())) {
       Alert.alert('Tento název už používáš.');
       return;
     }
-    if (!category) {
-      if (change(current => [...current, { name: label, items: [] }])) open(label);
-    } else if (renaming) {
-      if (change(current => current.map(entry => entry.name === selected
-        ? { ...entry, name: label } : entry))) open(label);
-    } else if (editItems(items => [...items, { name: label, count: 1, description: description.trim() }])) {
+    if (change(current => renaming
+      ? current.map(entry => entry.name === selected ? { ...entry, name: title } : entry)
+      : [...current, { name: title, items: [] }] )) open(title);
+  }
+
+  function submit() {
+    if (renaming) return saveCategory();
+    if (!label) return;
+    if (visible.some(entry => entry.items.some(item => item.name.toLowerCase() === label.toLowerCase()))) {
+      Alert.alert('Tento název už používáš.');
+      return;
+    }
+    if (editItems(target, items => [...items, { name: label, count: 1, description: description.trim() }])) {
       setInput('');
       setDescription('');
     }
@@ -80,7 +98,7 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
           placeholder="Popis předmětu" accessibilityLabel="Popis předmětu"
           value={editing.text} onChangeText={text => setEditing({ ...editing, text })} />
         <Button title="Uložit popis" onPress={() => {
-          if (editItems(items => items.map(item => item.name === editing.name
+          if (editItems(editing.group, items => items.map(item => item.name === editing.name
             ? { ...item, description: editing.text.trim() } : item))) setEditing(null);
         }} />
         <Button title="Zrušit" onPress={back} />
@@ -92,45 +110,54 @@ export function InventoryScreen({ name, categories, close, change }: Props) {
     <ScrollView key={selected} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.title}>{category?.name ?? 'Inventář'} · {name}</Text>
       <Button title={renaming ? 'Zrušit' : category ? 'Zpět na kategorie' : 'Zpět k počítadlům'} onPress={back} />
+      {!category && categorized && (
+        <>
+          <Text style={styles.heading}>Kategorie</Text>
+          {groups.map(entry => (
+            <Button key={entry.name} title={entry.name + ' (' + entry.items.length + ')'}
+              onPress={() => open(entry.name)} />
+          ))}
+          <TextInput style={styles.input} placeholder="Název kategorie" accessibilityLabel="Název kategorie"
+            value={newCategory} onChangeText={setNewCategory} maxLength={60} onSubmitEditing={saveCategory} />
+          <Button title="Vytvořit kategorii" disabled={!newCategory.trim()} onPress={saveCategory} />
+          <Text style={styles.heading}>Bez kategorie</Text>
+        </>
+      )}
       <TextInput style={styles.input} placeholder={placeholder} accessibilityLabel={placeholder}
         value={input} onChangeText={setInput} maxLength={60} onSubmitEditing={submit} />
-      {category && !renaming && (
+      {!renaming && (
         <TextInput style={[styles.input, styles.description]} multiline
           placeholder="Popis předmětu (volitelný)" accessibilityLabel="Popis předmětu"
           value={description} onChangeText={setDescription} />
       )}
-      <Button title={renaming ? 'Uložit název' : category ? 'Přidat předmět' : 'Vytvořit kategorii'}
+      <Button title={renaming ? 'Uložit název' : !category && categorized ? 'Přidat bez kategorie' : 'Přidat předmět'}
         disabled={!label} onPress={submit} />
-      {!category ? (
-        <>
-          <Text style={styles.heading}>Kategorie</Text>
-          {!categories.length && <Text>Zatím tu nejsou žádné kategorie.</Text>}
-          {categories.map(entry => (
-            <Button key={entry.name} title={entry.name + ' (' + entry.items.length + ')'}
-              onPress={() => open(entry.name)} />
-          ))}
-        </>
-      ) : !renaming && (
-        <>
-          {!category.items.length && <Text>Kategorie je prázdná.</Text>}
-          {category.items.map(item => (
+      {!renaming && visible.map(group => (
+        <View key={group.name}>
+          {group.items.map(item => (
             <View key={item.name} style={styles.item}>
+              {!categorized && !!group.name && <Text style={styles.note}>{group.name}</Text>}
               <Text style={styles.heading}>{item.name} · {item.count}</Text>
               {!!item.description && <Text selectable style={styles.note}>{item.description}</Text>}
               <View style={styles.row}>
                 <Button title="−1" disabled={item.count === 0} accessibilityLabel={item.name + ' odečíst jedna'}
-                  onPress={() => editItems(items => adjustCount(items, item.name, -1))} />
+                  onPress={() => editItems(group.name, items => adjustCount(items, item.name, -1))} />
                 <Button title="+1" disabled={item.count === Number.MAX_SAFE_INTEGER}
                   accessibilityLabel={item.name + ' přičíst jedna'}
-                  onPress={() => editItems(items => adjustCount(items, item.name, 1))} />
+                  onPress={() => editItems(group.name, items => adjustCount(items, item.name, 1))} />
                 <Button title={item.description ? 'Upravit popis' : 'Přidat popis'}
-                  onPress={() => setEditing({ name: item.name, text: item.description ?? '' })} />
+                  onPress={() => setEditing({ group: group.name, name: item.name, text: item.description ?? '' })} />
                 <Button title="Odstranit" color="#ad2828" accessibilityLabel={'Odstranit ' + item.name}
                   onPress={() => confirmRemoval('Odstranit předmět?', item.name + ' · ' + item.count,
-                    () => editItems(items => items.filter(other => other.name !== item.name)))} />
+                    () => editItems(group.name, items => items.filter(other => other.name !== item.name)))} />
               </View>
             </View>
           ))}
+        </View>
+      ))}
+      {category && !renaming && (
+        <>
+          {!category.items.length && <Text>Kategorie je prázdná.</Text>}
           <Button title="Přejmenovat kategorii" onPress={() => {
             setInput(category.name);
             setRenaming(true);

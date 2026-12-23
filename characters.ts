@@ -43,6 +43,7 @@ export function adjustValues(values: Values, key: Attribute, delta: -1 | 1): Val
   return next;
 }
 type Character = {
+  categorized: boolean;
   inventory: Category[];
   values: Values;
   enabled: Record<typeof OPTIONAL[number], boolean>;
@@ -51,7 +52,7 @@ type Roster = { names: string[]; active: number; ids: number[]; nextId: number }
 export type Session = Roster & { character: Character };
 
 function freshCharacter(): Character {
-  return { inventory: [], values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
+  return { categorized: true, inventory: [], values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
 }
 
 function readCharacter(index: number): Character {
@@ -64,7 +65,7 @@ function readCharacter(index: number): Character {
     if (legacy !== null) character.values = { ...DEFAULTS, peníze: 0, ...JSON.parse(legacy) };
   } else {
     if (stored === null) throw new Error('Chybí postava.');
-    character = { inventory: [], ...JSON.parse(stored) };
+    character = { categorized: true, inventory: [], ...JSON.parse(stored) };
   }
   // Both older save formats used a single balance.
   if ('peníze' in character.values) {
@@ -72,7 +73,7 @@ function readCharacter(index: number): Character {
     if (typeof peníze !== 'number') throw new Error('Neplatný zůstatek.');
     character.values = { ...values, zlaté: peníze, stříbrné: 0, měděné: 0 };
   }
-  if (!validInventory(character.inventory)
+  if (typeof character.categorized !== 'boolean' || !validInventory(character.inventory)
       || !(Object.keys(INITIAL) as Attribute[]).every(key => Number.isSafeInteger(character.values[key]))
       || !OPTIONAL.every(key => typeof character.enabled[key] === 'boolean')) {
     throw new Error('Neplatná data postavy.');
