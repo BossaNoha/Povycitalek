@@ -24,6 +24,10 @@ Vybraná postava je modrá. Na jinou přepneš klepnutím na její šedé tlač�
 
 Každé postavě můžeš samostatně zapnout **ingredience** a **součástky**. Ve výchozím stavu jsou obě počítadla vypnutá. Vypnutím se počítadlo skryje i v ruční úpravě a jeho hodnota zůstane uložená.
 
+Zapnutím počítadla se v inventáři zobrazí chráněná kategorie i při vypnuté kategorizaci. Obsahuje **Basic ingredience** nebo **Basic součástky** a můžeš do ní přidávat vlastní položky. Kategorii ani základní položku nelze odstranit. Vypnutím počítadla se kategorie skryje a její obsah zůstane uložený.
+
+Hlavní obrazovka ukazuje součet všech kusů v kategorii. Tlačítka **+1** a **−1** i ruční úprava mění jen základní položku. Pokud máš například 3 kusy máty a žádné Basic ingredience, počítadlo ukáže 3 a **−1** bude neaktivní. Mátu odečteš přímo v inventáři.
+
 ## Inventář
 
 V **Nastavení** má každá postava vlastní přepínač **Kategorizovat inventář**. Ve výchozím stavu je zapnutý. Přímo v inventáři můžeš použít **Přidat bez kategorie**. Po vypnutí kategorií uvidíš všechny předměty v jednom seznamu. Nové předměty zůstanou bez kategorie a po opětovném zapnutí se obnoví původní členění.
@@ -33,3 +37,9 @@ Každá postava má vlastní **Inventář**. Na hlavní obrazovce ho otevři, za
 Nový předmět začíná na jednom kusu. Počet upravíš tlačítky **−1** a **+1**. Při nule předmět zůstane v seznamu. Odstranění předmětu i celé kategorie vyžaduje potvrzení. S kategorií se smažou všechny předměty uvnitř.
 
 K předmětu můžeš připsat víceřádkový popis při vytvoření nebo později tlačítkem **Přidat popis**. Pro změnu zvol **Upravit popis**. Popis odstraníš vymazáním textu a klepnutím na **Uložit popis**.
+
+## Kniha receptů na lektvary
+
+V **Nastavení** zapni knihu pro vybranou postavu. Na hlavní obrazovce otevři **Knihu receptů na lektvary** a zvol **Nový recept**. Zadej název lektvaru a ke každé ingredienci potřebný počet kusů. Recepty můžeš upravovat i mazat. Vypnutím knihy se recepty nesmažou.
+
+Při zapnutých ingrediencích vidíš **Mám / potřebuji**. Pokud máš v kategorii Ingredience 2 kusy máty a recept vyžaduje 3, uvidíš **2 / 3**. Názvy se porovnávají bez ohledu na velikost písmen. Chybějící ingredience má stav nula. Bez zapnutých ingrediencí vidíš jen potřebné množství. Kniha zásoby nemění.

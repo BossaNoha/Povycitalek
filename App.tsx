@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { InventoryScreen } from './InventoryScreen';
+import { RecipeBook } from './RecipeBook';
+import { BASIC, OPTIONAL } from './inventory';
 import {
-  addCharacter, adjustValues, loadSession, OPTIONAL, removeCharacter, saveCharacter, selectCharacter,
+  addCharacter, adjustValues, loadSession, removeCharacter, resourceTotal, saveCharacter, selectCharacter, withInventory,
   type Attribute, type Session, type Values,
 } from './characters';
 
@@ -20,6 +22,7 @@ function Counter() {
   const [draft, setDraft] = useState<Values | null>(null);
   const [settings, setSettings] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const [name, setName] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
   const saved = useRef<Session | null>(null);
@@ -93,16 +96,31 @@ function Counter() {
   function adjustmentRow(key: Attribute, value: number) {
     const change = draft ? adjustDraft : adjust;
     const current = draft ?? values;
+    const resource = key === 'ingredience' || key === 'součástky' ? key : null;
+    const label = resource && draft ? BASIC[resource] : key;
+    const count = resource && !draft && session ? resourceTotal(session.character, resource) : value;
     return (
       <View key={key} style={styles.row}>
         <Text style={styles.label}>
-          {key} · {value}{key === 'mana' && current ? ' / ' + current['maximum many'] : ''}
+          {label} · {count}{key === 'mana' && current ? ' / ' + current['maximum many'] : ''}
         </Text>
         <Button title="−1" disabled={!current || adjustValues(current, key, -1) === current}
           accessibilityLabel={`${key}: odečíst jedna`} onPress={() => change(key, -1)} />
-        <Button title="+1" disabled={!current || adjustValues(current, key, 1) === current}
+        <Button title="+1" disabled={!current || count === Number.MAX_SAFE_INTEGER || adjustValues(current, key, 1) === current}
           accessibilityLabel={`${key}: přičíst jedna`} onPress={() => change(key, 1)} />
       </View>
+    );
+  }
+
+  if (bookOpen && session) {
+    const { character } = session;
+    return (
+      <SafeAreaView style={styles.screen}>
+        <RecipeBook name={session.names[session.active]} recipes={character.recipes}
+          inventory={character.enabled.ingredience ? character.inventory : undefined}
+          close={() => setBookOpen(false)}
+          save={recipes => update(() => saveCharacter(session, { ...character, recipes }))} />
+      </SafeAreaView>
     );
   }
 
@@ -110,14 +128,14 @@ function Counter() {
     return (
       <SafeAreaView style={styles.screen}>
         <InventoryScreen name={session.names[session.active]} categories={session.character.inventory}
+          enabled={session.character.enabled}
           categorized={session.character.categorized}
           close={() => setInventoryOpen(false)}
           change={transform => {
             const current = saved.current;
             if (!current) return false;
-            return update(() => saveCharacter(current, {
-              ...current.character, inventory: transform(current.character.inventory),
-            }));
+            return update(() => saveCharacter(current,
+              withInventory(current.character, transform(current.character.inventory))));
           }} />
       </SafeAreaView>
     );
@@ -170,6 +188,14 @@ function Counter() {
                   if (current) update(() => saveCharacter(current, { ...current.character, categorized }));
                 }} />
             </View>
+            <View style={styles.row}>
+              <Text style={styles.label}>Kniha receptů na lektvary</Text>
+              <Switch accessibilityLabel="Kniha receptů na lektvary" value={session.character.bookEnabled}
+                onValueChange={bookEnabled => {
+                  const current = saved.current;
+                  if (current) update(() => saveCharacter(current, { ...current.character, bookEnabled }));
+                }} />
+            </View>
             <Text style={styles.heading}>Počítadla · {session.names[session.active]}</Text>
             {OPTIONAL.map(key => (
               <View key={key} style={styles.row}>
@@ -199,6 +225,7 @@ function Counter() {
               <Button title="Nastavení" onPress={() => setSettings(true)} />
             </View>
             <Button title="Inventář" onPress={() => setInventoryOpen(true)} />
+            {session.character.bookEnabled && <Button title="Kniha receptů na lektvary" onPress={() => setBookOpen(true)} />}
             {ROWS.map((row) => (
               <View key={row[0]} style={styles.row}>
                 {row.map((key) => (

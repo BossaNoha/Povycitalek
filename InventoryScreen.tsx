@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Alert, BackHandler, Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { adjustCount, UNCATEGORIZED, type Category, type Item } from './inventory';
+import { adjustCount, BASIC, total, UNCATEGORIZED, type Category, type Item, type Resource } from './inventory';
 
 type Props = {
   name: string;
   categories: Category[];
+  enabled: Record<Resource, boolean>;
   categorized: boolean;
   close: () => void;
   change: (transform: (current: Category[]) => Category[]) => boolean;
@@ -17,7 +18,7 @@ function confirmRemoval(title: string, message: string, remove: () => void) {
   ]);
 }
 
-export function InventoryScreen({ name, categories, categorized, close, change }: Props) {
+export function InventoryScreen({ name, categories, categorized, enabled, close, change }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
   const [input, setInput] = useState('');
@@ -27,9 +28,10 @@ export function InventoryScreen({ name, categories, categorized, close, change }
   const category = categories.find(entry => entry.name === selected);
   const label = input.trim();
   const placeholder = renaming ? 'Název kategorie' : 'Název předmětu';
-  const groups = categories.filter(entry => entry.name !== UNCATEGORIZED);
+  const groups = categories.filter(entry => entry.resource ? enabled[entry.resource] : categorized && entry.name !== UNCATEGORIZED);
   const target = selected ?? UNCATEGORIZED;
-  const visible = categories.filter(entry => !categorized || entry.name === target);
+  const visible = categories.filter(entry => category ? entry.name === target
+    : !entry.resource && (!categorized || entry.name === UNCATEGORIZED));
 
   function open(next: string | null) {
     setSelected(next);
@@ -68,7 +70,7 @@ export function InventoryScreen({ name, categories, categorized, close, change }
   function saveCategory() {
     const title = renaming ? label : newCategory.trim();
     if (!title) return;
-    if (groups.some(entry => entry !== category && entry.name.toLowerCase() === title.toLowerCase())) {
+    if (categories.some(entry => entry !== category && entry.name.toLowerCase() === title.toLowerCase())) {
       Alert.alert('Tento název už používáš.');
       return;
     }
@@ -110,17 +112,19 @@ export function InventoryScreen({ name, categories, categorized, close, change }
     <ScrollView key={selected} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.title}>{category?.name ?? 'Inventář'} · {name}</Text>
       <Button title={renaming ? 'Zrušit' : category ? 'Zpět na kategorie' : 'Zpět k počítadlům'} onPress={back} />
-      {!category && categorized && (
+      {!category && (categorized || groups.length > 0) && (
         <>
           <Text style={styles.heading}>Kategorie</Text>
           {groups.map(entry => (
-            <Button key={entry.name} title={entry.name + ' (' + entry.items.length + ')'}
+            <Button key={entry.name} title={entry.name + ' (' + (entry.resource ? total(entry.items) : entry.items.length) + ')'}
               onPress={() => open(entry.name)} />
           ))}
+          {categorized && <>
           <TextInput style={styles.input} placeholder="Název kategorie" accessibilityLabel="Název kategorie"
             value={newCategory} onChangeText={setNewCategory} maxLength={60} onSubmitEditing={saveCategory} />
           <Button title="Vytvořit kategorii" disabled={!newCategory.trim()} onPress={saveCategory} />
           <Text style={styles.heading}>Bez kategorie</Text>
+          </>}
         </>
       )}
       <TextInput style={styles.input} placeholder={placeholder} accessibilityLabel={placeholder}
@@ -136,7 +140,7 @@ export function InventoryScreen({ name, categories, categorized, close, change }
         <View key={group.name}>
           {group.items.map(item => (
             <View key={item.name} style={styles.item}>
-              {!categorized && !!group.name && <Text style={styles.note}>{group.name}</Text>}
+              {!categorized && !category && !!group.name && <Text style={styles.note}>{group.name}</Text>}
               <Text style={styles.heading}>{item.name} · {item.count}</Text>
               {!!item.description && <Text selectable style={styles.note}>{item.description}</Text>}
               <View style={styles.row}>
@@ -147,15 +151,15 @@ export function InventoryScreen({ name, categories, categorized, close, change }
                   onPress={() => editItems(group.name, items => adjustCount(items, item.name, 1))} />
                 <Button title={item.description ? 'Upravit popis' : 'Přidat popis'}
                   onPress={() => setEditing({ group: group.name, name: item.name, text: item.description ?? '' })} />
-                <Button title="Odstranit" color="#ad2828" accessibilityLabel={'Odstranit ' + item.name}
+                {(!group.resource || item.name !== BASIC[group.resource]) && <Button title="Odstranit" color="#ad2828" accessibilityLabel={'Odstranit ' + item.name}
                   onPress={() => confirmRemoval('Odstranit předmět?', item.name + ' · ' + item.count,
-                    () => editItems(group.name, items => items.filter(other => other.name !== item.name)))} />
+                    () => editItems(group.name, items => items.filter(other => other.name !== item.name)))} />}
               </View>
             </View>
           ))}
         </View>
       ))}
-      {category && !renaming && (
+      {category && !category.resource && !renaming && (
         <>
           {!category.items.length && <Text>Kategorie je prázdná.</Text>}
           <Button title="Přejmenovat kategorii" onPress={() => {

@@ -1,9 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
-import { validInventory, type Category } from './inventory';
+import { BASIC, OPTIONAL, total, validInventory, validRecipes, type Category, type Recipe, type Resource } from './inventory';
 
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const ROSTER_KEY = 'dnd-roster';
-export const OPTIONAL = ['ingredience', 'součástky'] as const;
 const DEFAULTS = { mana: 0, 'cestovní jídlo': 0, ingredience: 0, součástky: 0 };
 const INITIAL = {
   ...DEFAULTS,
@@ -18,6 +17,7 @@ export type Attribute = keyof Values;
 const COINS = ['měděné', 'stříbrné', 'zlaté'] as const;
 
 export function adjustValues(values: Values, key: Attribute, delta: -1 | 1): Values {
+  if ((key === 'ingredience' || key === 'součástky') && delta < 0 && values[key] <= 0) return values;
   const index = COINS.findIndex(coin => coin === key);
   if (index < 0) {
     const value = values[key] + delta;
@@ -46,6 +46,8 @@ export function adjustValues(values: Values, key: Attribute, delta: -1 | 1): Val
   return next;
 }
 type Character = {
+  bookEnabled: boolean;
+  recipes: Recipe[];
   categorized: boolean;
   inventory: Category[];
   values: Values;
@@ -54,8 +56,52 @@ type Character = {
 type Roster = { names: string[]; active: number; ids: number[]; nextId: number };
 export type Session = Roster & { character: Character };
 
+// Keep the basic count in values for manual edits. Custom items live only in inventory.
+function syncResources(character: Character): Character {
+  const inventory = [...character.inventory];
+  const values = { ...character.values };
+  for (const key of OPTIONAL) {
+    values[key] = Math.max(0, values[key]);
+    const index = inventory.findIndex(group => group.resource === key);
+    if (index < 0 && !character.enabled[key]) continue;
+    const group = inventory[index];
+    const basic = { ...group?.items[0], name: BASIC[key], count: values[key] };
+    const items = [basic, ...(group?.items.slice(1) ?? [])];
+    if (!Number.isSafeInteger(total(items))) throw new Error('Příliš mnoho položek.');
+    if (group) inventory[index] = { ...group, items };
+    else {
+      let name = key === 'ingredience' ? 'Ingredience' : 'Součástky';
+      const title = name;
+      let suffix = 1;
+      while (inventory.some(entry => entry.name.toLowerCase() === name.toLowerCase())) {
+        name = title + ' (počítadlo ' + suffix++ + ')';
+      }
+      inventory.push({ name, resource: key, items });
+    }
+  }
+  return { ...character, inventory, values };
+}
+
+export function resourceTotal(character: Character, key: Resource) {
+  const group = character.inventory.find(entry => entry.resource === key);
+  return group ? total(group.items) : character.values[key];
+}
+
+export function withInventory(character: Character, inventory: Category[]): Character {
+  if (!validInventory(inventory)) throw new Error('Neplatný inventář.');
+  const values = { ...character.values };
+  for (const previous of character.inventory) {
+    if (!previous.resource) continue;
+    const group = inventory.find(entry => entry.resource === previous.resource);
+    if (!group || group.name !== previous.name) throw new Error('Chráněná kategorie.');
+    values[previous.resource] = group.items[0].count;
+  }
+  return { ...character, inventory, values };
+}
+
 function freshCharacter(): Character {
-  return { categorized: true, inventory: [], values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
+  return { bookEnabled: false, recipes: [], categorized: true, inventory: [],
+    values: { ...INITIAL }, enabled: { ingredience: false, součástky: false } };
 }
 
 function readCharacter(index: number): Character {
@@ -68,7 +114,7 @@ function readCharacter(index: number): Character {
     if (legacy !== null) character.values = { ...DEFAULTS, peníze: 0, ...JSON.parse(legacy) };
   } else {
     if (stored === null) throw new Error('Chybí postava.');
-    character = { categorized: true, inventory: [], ...JSON.parse(stored) };
+    character = { bookEnabled: false, recipes: [], categorized: true, inventory: [], ...JSON.parse(stored) };
   }
   // Both older save formats used a single balance.
   if ('peníze' in character.values) {
@@ -82,6 +128,7 @@ function readCharacter(index: number): Character {
     values['maximum many'] = values.mana;
   }
   if (typeof character.categorized !== 'boolean' || !validInventory(character.inventory)
+      || typeof character.bookEnabled !== 'boolean' || !validRecipes(character.recipes)
       || values.mana < 0 || values.mana > values['maximum many']
       || !(Object.keys(INITIAL) as Attribute[]).every(key => Number.isSafeInteger(character.values[key]))
       || !OPTIONAL.every(key => typeof character.enabled[key] === 'boolean')) {
@@ -95,7 +142,7 @@ function readCharacter(index: number): Character {
     if (!Number.isSafeInteger(coins[large])) throw new Error('Zůstatek je příliš vysoký.');
     coins[small] = ((coins[small] % 10) + 10) % 10;
   }
-  return character;
+  return syncResources(character);
 }
 
 export function loadSession(): Session {
@@ -116,6 +163,7 @@ export function loadSession(): Session {
 }
 
 export function saveCharacter(session: Session, character: Character): Session {
+  character = syncResources(character);
   // Clamp only on save so temporarily lowering the draft limit doesn't spend mana.
   const { values } = character;
   if (values.mana > values['maximum many']) {
