@@ -3,7 +3,9 @@ import { Alert, Button, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 
+const INITIAL_RESOURCES = { mana: 0, peníze: 0, 'cestovní jídlo': 0 };
 const INITIAL_VALUES = {
+  ...INITIAL_RESOURCES,
   síla: 0,
   obratnost: 0,
   odolnost: 0,
@@ -23,7 +25,8 @@ const ROWS: Attribute[][] = [
   ['charisma', 'zručnost'],
   ['vůle', 'postřeh'],
 ];
-const ATTRIBUTES = ROWS.flat();
+const RESOURCES = Object.keys(INITIAL_RESOURCES) as (keyof typeof INITIAL_RESOURCES)[];
+const COUNTERS = [...ROWS.flat(), ...RESOURCES];
 const STORAGE_KEY = 'dnd-attributes';
 const STORAGE_OPTIONS = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -38,8 +41,11 @@ function Counter() {
   function loadValues() {
     try {
       const stored = SecureStore.getItem(STORAGE_KEY, STORAGE_OPTIONS);
-      const loaded: Values = stored === null ? { ...INITIAL_VALUES } : JSON.parse(stored);
-      if (!loaded || !ATTRIBUTES.every((key) => Number.isSafeInteger(loaded[key]))) {
+      // Older saves contain only the eight roll counters.
+      const loaded: Values = stored === null
+        ? { ...INITIAL_VALUES }
+        : { ...INITIAL_RESOURCES, ...JSON.parse(stored) };
+      if (!COUNTERS.every((key) => Number.isSafeInteger(loaded[key]))) {
         throw new Error('Neplatná uložená data.');
       }
       savedValues.current = loaded;
@@ -66,10 +72,10 @@ function Counter() {
     }
   }
 
-  function increment(key: Attribute) {
+  function adjust(key: Attribute, delta: -1 | 1) {
     const current = savedValues.current;
-    if (current && Number.isSafeInteger(current[key] + 1)) {
-      saveValues({ ...current, [key]: current[key] + 1 });
+    if (current && Number.isSafeInteger(current[key] + delta)) {
+      saveValues({ ...current, [key]: current[key] + delta });
     }
   }
 
@@ -80,6 +86,17 @@ function Counter() {
       }
       return { ...current, [key]: current[key] + delta };
     });
+  }
+
+  function adjustmentRow(key: Attribute, value: number) {
+    const change = draft ? adjustDraft : adjust;
+    return (
+      <View key={key} style={styles.row}>
+        <Text style={styles.label}>{key} · {value}</Text>
+        <Button title="−1" accessibilityLabel={`${key}: odečíst jedna`} onPress={() => change(key, -1)} />
+        <Button title="+1" accessibilityLabel={`${key}: přičíst jedna`} onPress={() => change(key, 1)} />
+      </View>
+    );
   }
 
   return (
@@ -97,13 +114,7 @@ function Counter() {
           <Text>Načítám hodnoty…</Text>
         ) : draft ? (
           <>
-            {ATTRIBUTES.map((key) => (
-              <View key={key} style={styles.row}>
-                <Text style={styles.label}>{key} · {draft[key]}</Text>
-                <Button title="−1" accessibilityLabel={`${key}: odečíst jedna`} onPress={() => adjustDraft(key, -1)} />
-                <Button title="+1" accessibilityLabel={`${key}: přičíst jedna`} onPress={() => adjustDraft(key, 1)} />
-              </View>
-            ))}
+            {COUNTERS.map((key) => adjustmentRow(key, draft[key]))}
             <Button title="Uložit" onPress={() => {
               if (saveValues(draft)) setDraft(null);
             }} />
@@ -118,12 +129,13 @@ function Counter() {
                     <Button
                       title={`${key} · ${values[key]}`}
                       accessibilityLabel={`${key}: ${values[key]}, přičíst jedna`}
-                      onPress={() => increment(key)}
+                      onPress={() => adjust(key, 1)}
                     />
                   </View>
                 ))}
               </View>
             ))}
+            {RESOURCES.map((key) => adjustmentRow(key, values[key]))}
             <Button title="Ruční úprava" onPress={() => setDraft(savedValues.current)} />
           </>
         )}
