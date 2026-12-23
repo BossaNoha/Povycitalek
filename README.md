@@ -12,3 +12,9 @@ Stáhni si [Povyčítálek.apk](https://github.com/BossaNoha/Povycitalek/release
 - Manu, peníze a cestovní jídlo upravíš přímo na hlavní obrazovce tlačítky **−1** a **+1**. Změny se hned ukládají. Po aktualizaci ze starší verze začínají nová počítadla na nule a dosavadní hody zůstanou zachované.
 - V nabídce **Ruční úprava** můžeš body přičítat i odečítat. Tlačítkem **Uložit** změny potvrdíš, tlačítkem **Zrušit** je zahodíš.
 - Hodnoty se ukládají přímo v telefonu a zůstanou uložené po zavření aplikace. Aplikace funguje offline.
+
+## Postavy a volitelná počítadla
+
+V **Nastavení** vyber postavu klepnutím na její jméno. Aplikace si poslední výběr pamatuje. Původní hodnoty najdeš u **Postavy 1**. Zadej jméno a zvol **Přejmenovat aktivní postavu** nebo **Přidat a přepnout**. Nová postava začíná s nulovými hodnotami.
+
+Každé postavě můžeš samostatně zapnout **ingredience** a **součástky**. Ve výchozím stavu jsou obě počítadla vypnutá. Vypnutím se počítadlo skryje i v ruční úpravě a jeho hodnota zůstane uložená.

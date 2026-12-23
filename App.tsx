@@ -1,23 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import * as SecureStore from 'expo-secure-store';
-
-const INITIAL_RESOURCES = { mana: 0, peníze: 0, 'cestovní jídlo': 0 };
-const INITIAL_VALUES = {
-  ...INITIAL_RESOURCES,
-  síla: 0,
-  obratnost: 0,
-  odolnost: 0,
-  inteligence: 0,
-  charisma: 0,
-  zručnost: 0,
-  vůle: 0,
-  postřeh: 0,
-};
-
-type Attribute = keyof typeof INITIAL_VALUES;
-type Values = Record<Attribute, number>;
+import {
+  addCharacter, loadSession, OPTIONAL, saveCharacter, selectCharacter,
+  type Attribute, type Session, type Values,
+} from './characters';
 
 const ROWS: Attribute[][] = [
   ['síla', 'obratnost'],
@@ -25,55 +12,50 @@ const ROWS: Attribute[][] = [
   ['charisma', 'zručnost'],
   ['vůle', 'postřeh'],
 ];
-const RESOURCES = Object.keys(INITIAL_RESOURCES) as (keyof typeof INITIAL_RESOURCES)[];
-const COUNTERS = [...ROWS.flat(), ...RESOURCES];
-const STORAGE_KEY = 'dnd-attributes';
-const STORAGE_OPTIONS = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
+const RESOURCES: Attribute[] = ['mana', 'peníze', 'cestovní jídlo'];
 
 function Counter() {
-  const [values, setValues] = useState<Values | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [draft, setDraft] = useState<Values | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [name, setName] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
-  const savedValues = useRef<Values | null>(null);
+  const saved = useRef<Session | null>(null);
+  const values = session?.character.values;
+  const resources = [...RESOURCES, ...OPTIONAL.filter(key => session?.character.enabled[key])];
+
+  function apply(operation: () => Session) {
+    try {
+      const next = operation();
+      saved.current = next;
+      setSession(next);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function loadValues() {
-    try {
-      const stored = SecureStore.getItem(STORAGE_KEY, STORAGE_OPTIONS);
-      // Older saves contain only the eight roll counters.
-      const loaded: Values = stored === null
-        ? { ...INITIAL_VALUES }
-        : { ...INITIAL_RESOURCES, ...JSON.parse(stored) };
-      if (!COUNTERS.every((key) => Number.isSafeInteger(loaded[key]))) {
-        throw new Error('Neplatná uložená data.');
-      }
-      savedValues.current = loaded;
-      setValues(loaded);
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
-    }
+    setLoadFailed(!apply(loadSession));
   }
 
   useEffect(() => {
     loadValues();
   }, []);
 
+  function update(operation: () => Session) {
+    if (apply(operation)) return true;
+    Alert.alert('Změnu se nepodařilo provést. Zkus to znovu.');
+    return false;
+  }
+
   function saveValues(next: Values) {
-    try {
-      SecureStore.setItem(STORAGE_KEY, JSON.stringify(next), STORAGE_OPTIONS);
-      savedValues.current = next;
-      setValues(next);
-      return true;
-    } catch {
-      Alert.alert('Hodnoty se nepodařilo uložit. Zkus to znovu.');
-      return false;
-    }
+    const current = saved.current;
+    return current && update(() => saveCharacter(current, { ...current.character, values: next }));
   }
 
   function adjust(key: Attribute, delta: -1 | 1) {
-    const current = savedValues.current;
+    const current = saved.current?.character.values;
     if (current && Number.isSafeInteger(current[key] + delta)) {
       saveValues({ ...current, [key]: current[key] + delta });
     }
@@ -86,6 +68,14 @@ function Counter() {
       }
       return { ...current, [key]: current[key] + delta };
     });
+  }
+
+  function validName(names: string[], except?: number) {
+    if (names.some((item, index) => index !== except && item.toLowerCase() === name.trim().toLowerCase())) {
+      Alert.alert('Postava s tímto jménem už existuje.');
+      return false;
+    }
+    return !!name.trim();
   }
 
   function adjustmentRow(key: Attribute, value: number) {
@@ -101,20 +91,54 @@ function Counter() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView key={settings ? "settings" : draft ? "edit" : "home"} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={styles.title}>
-          {draft ? 'Ruční úprava' : 'Povyčítálek'}
+          {settings ? 'Nastavení' : draft ? 'Ruční úprava' : 'Povyčítálek'}
         </Text>
         {loadFailed ? (
           <>
             <Text>Hodnoty se nepodařilo načíst.</Text>
             <Button title="Načíst znovu" onPress={loadValues} />
           </>
-        ) : !values ? (
+        ) : !session || !values ? (
           <Text>Načítám hodnoty…</Text>
+        ) : settings ? (
+          <>
+            <Button title="Zpět k počítadlům" onPress={() => { setSettings(false); setName(''); }} />
+            <Text style={styles.heading}>Postavy</Text>
+            {session.names.map((item, index) => (
+              <Button key={index} disabled={index === session.active}
+                title={index === session.active ? item + ' (aktivní)' : item}
+                onPress={() => update(() => selectCharacter(session.names, index))} />
+            ))}
+            <TextInput style={styles.input} placeholder="Jméno postavy"
+              accessibilityLabel="Jméno postavy" value={name} onChangeText={setName} maxLength={40} />
+            <Button title="Přidat a přepnout" disabled={!name.trim()} onPress={() => {
+              if (validName(session.names) && update(() => addCharacter(session.names, name.trim()))) setName('');
+            }} />
+            <Button title="Přejmenovat aktivní postavu" disabled={!name.trim()} onPress={() => {
+              if (!validName(session.names, session.active)) return;
+              const names = [...session.names];
+              names[session.active] = name.trim();
+              if (update(() => selectCharacter(names, session.active))) setName('');
+            }} />
+            <Text style={styles.heading}>Počítadla · {session.names[session.active]}</Text>
+            {OPTIONAL.map(key => (
+              <View key={key} style={styles.row}>
+                <Text style={styles.label}>{key}</Text>
+                <Switch accessibilityLabel={key} value={session.character.enabled[key]}
+                  onValueChange={value => {
+                    const current = saved.current;
+                    if (current) update(() => saveCharacter(current, {
+                      ...current.character, enabled: { ...current.character.enabled, [key]: value },
+                    }));
+                  }} />
+              </View>
+            ))}
+          </>
         ) : draft ? (
           <>
-            {COUNTERS.map((key) => adjustmentRow(key, draft[key]))}
+            {[...ROWS.flat(), ...resources].map((key) => adjustmentRow(key, draft[key]))}
             <Button title="Uložit" onPress={() => {
               if (saveValues(draft)) setDraft(null);
             }} />
@@ -122,6 +146,10 @@ function Counter() {
           </>
         ) : (
           <>
+            <View style={styles.row}>
+              <Text style={styles.label}>{session.names[session.active]}</Text>
+              <Button title="Nastavení" onPress={() => setSettings(true)} />
+            </View>
             {ROWS.map((row) => (
               <View key={row[0]} style={styles.row}>
                 {row.map((key) => (
@@ -135,8 +163,8 @@ function Counter() {
                 ))}
               </View>
             ))}
-            {RESOURCES.map((key) => adjustmentRow(key, values[key]))}
-            <Button title="Ruční úprava" onPress={() => setDraft(savedValues.current)} />
+            {resources.map((key) => adjustmentRow(key, values[key]))}
+            <Button title="Ruční úprava" onPress={() => setDraft(values)} />
           </>
         )}
       </ScrollView>
@@ -155,6 +183,8 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
   content: { padding: 20, gap: 12 },
+  heading: { fontSize: 19, fontWeight: '600', marginTop: 8 },
+  input: { borderWidth: 1, borderColor: '#777', borderRadius: 6, padding: 12, fontSize: 17 },
   title: { fontSize: 26, fontWeight: '700', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cell: { flex: 1 },
